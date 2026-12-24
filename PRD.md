@@ -19,7 +19,7 @@ These rules describe the current behaviour.
 ### Accounts and access
 
 - An email belongs to one account and is stored in lower case.
-- A password has at least 8 characters.
+- A password has at least 8 characters and at most 72 bytes in UTF-8.
 - Registration also logs the user in.
 - A session lasts 7 days from login. Activity does not extend it.
 - A failed login gives the same message for an unknown email and a wrong password.

@@ -45,6 +45,16 @@ describe("POST /auth/register", () => {
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty("errors.password");
   });
+
+  it("rejects registration with a password over 72 bytes", async () => {
+    // 37 letters of 2 bytes each.
+    const res = await request(app)
+      .post("/auth/register")
+      .send({ email: "user@example.com", password: "ї".repeat(37) });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.password");
+  });
 });
 
 describe("POST /auth/login", () => {
