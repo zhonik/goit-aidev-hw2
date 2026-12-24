@@ -5,6 +5,7 @@ REST API for personal media lists: Express 5, Prisma 7 on SQLite, Zod 4. Node 24
 ## Docs
 
 - `PRD.md`: business rules, planned changes and open product questions. Read it before adding or changing an endpoint, a validation rule, or anything about status, rating or completion date. When a task touches an open question there, ask the user.
+- `ROADMAP.md`: read it when choosing the next task or when starting or finishing one.
 
 ## Checks
 
