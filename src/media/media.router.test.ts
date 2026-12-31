@@ -159,6 +159,57 @@ describe("GET /media", () => {
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty("errors.page");
   });
+
+  it("rejects an unknown parameter and an invalid sort", async () => {
+    const res = await agent.get("/media?sort=type&foo=1");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.sort");
+    expect(res.body).toHaveProperty("errors.foo");
+  });
+
+  it.each([
+    ["asc", ["Low", "High", "Unrated", "Planned"]],
+    ["desc", ["High", "Low", "Unrated", "Planned"]],
+  ])(
+    "sorts by rating %s with unrated items last",
+    async (order, expectedTitles) => {
+      const items = [
+        { title: "Planned" },
+        { title: "Low", status: "completed", rating: 1 },
+        { title: "Unrated", status: "completed" },
+        { title: "High", status: "completed", rating: 5 },
+      ];
+      for (const item of items) {
+        await agent.post("/media").send({ type: "book", ...item });
+      }
+
+      const res = await agent.get(`/media?sort=rating&order=${order}`);
+
+      expect(res.body).toMatchObject({
+        items: expectedTitles.map((title) => ({ title })),
+      });
+    },
+  );
+
+  it.each(["sort=createdAt&order=asc", "sort=title&order=desc"])(
+    "lists the item added last first when values are equal: %s",
+    async (query) => {
+      const { id: userId } = await prisma.user.findFirstOrThrow();
+      const createdAt = new Date("2026-01-01T12:00:00Z");
+      for (const title of ["Dune", "dune"]) {
+        await prisma.mediaItem.create({
+          data: { title, type: "book", userId, createdAt },
+        });
+      }
+
+      const res = await agent.get(`/media?${query}`);
+
+      expect(res.body).toMatchObject({
+        items: [{ title: "dune" }, { title: "Dune" }],
+      });
+    },
+  );
 });
 
 describe("another user's items", () => {

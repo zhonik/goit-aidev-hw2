@@ -168,8 +168,20 @@ paths:
       operationId: listMedia
       summary: List the user's items
       description: |
-        Returns one page of the user's own items, the newest first by creation
-        time. Unknown query parameters are ignored.
+        Returns one page of the user's own items, by default the newest first
+        by creation time. Unknown query parameters are rejected.
+
+        - Sorting covers the whole list, before it is split into pages, and
+          can be combined with the status filter.
+        - Items without a rating or a completion date come last when sorting
+          by that field, in both directions.
+        - Items with the same value, or without one, go newest first by
+          creation time, in both directions.
+        - Titles go in dictionary order: letter case does not matter, Ukrainian
+          letters follow the Ukrainian alphabet, an apostrophe inside a word
+          does not affect the order, and numbers are compared by value. In
+          `asc`, titles go by their first character: punctuation and emoji,
+          digits, Latin, Cyrillic, other scripts.
       security:
         - session: []
       parameters:
@@ -178,6 +190,21 @@ paths:
           description: Return only the items with this status.
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: sort
+          in: query
+          description: The field to sort by. One request sorts by one field.
+          schema:
+            type: string
+            enum: [rating, completedAt, createdAt, title]
+            default: createdAt
+        - name: order
+          in: query
+          description: |
+            Sort direction. The default is `asc` for `title` and `desc` for the
+            other fields. Without `sort`, it applies to the creation time.
+          schema:
+            type: string
+            enum: [asc, desc]
         - name: page
           in: query
           description: |
@@ -202,7 +229,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MediaPage"
         "400":
-          description: A query parameter is invalid.
+          description: A query parameter is invalid or unknown.
           content:
             application/json:
               schema:
@@ -212,6 +239,9 @@ paths:
                 errors:
                   page: ["Too small: expected number to be >=1"]
                   perPage: ["Too big: expected number to be <=100"]
+                  sort:
+                    - 'Invalid option: expected one of "rating"|"completedAt"|"createdAt"|"title"'
+                  genre: [Unrecognized key]
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":

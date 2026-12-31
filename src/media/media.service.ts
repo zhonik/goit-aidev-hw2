@@ -1,10 +1,13 @@
 import createError from "http-errors";
 import { Prisma } from "../../generated/prisma/client.ts";
 import { prisma } from "../db/prisma.ts";
+import { compareTitles } from "./compare-titles.ts";
 import { applyCompletionRule } from "./completion-rule.ts";
 import type {
   CreateMediaInput,
-  MediaStatusValue,
+  ListMediaQuery,
+  MediaSort,
+  SortOrder,
   UpdateMediaInput,
 } from "./media.schema.ts";
 
@@ -25,12 +28,6 @@ export type MediaItem = Prisma.MediaItemGetPayload<{
   select: typeof mediaSelect;
 }>;
 
-type ListParams = {
-  status?: MediaStatusValue;
-  page: number;
-  perPage: number;
-};
-
 type MediaPage = {
   items: MediaItem[];
   page: number;
@@ -39,21 +36,61 @@ type MediaPage = {
   totalPages: number;
 };
 
+const newestFirst = [
+  { createdAt: "desc" },
+  { id: "desc" },
+] satisfies Prisma.MediaItemOrderByWithRelationInput[];
+
+function listOrderBy(
+  sort: Exclude<MediaSort, "title">,
+  order: SortOrder,
+): Prisma.MediaItemOrderByWithRelationInput[] {
+  if (sort === "createdAt") {
+    return [{ createdAt: order }, { id: "desc" }];
+  }
+  return [{ [sort]: { sort: order, nulls: "last" } }, ...newestFirst];
+}
+
+// SQLite cannot sort by the Ukrainian alphabet, so the whole list is sorted
+// here before it is split into pages.
+async function listByTitle(
+  where: Prisma.MediaItemWhereInput,
+  order: SortOrder,
+): Promise<MediaItem[]> {
+  const items = await prisma.mediaItem.findMany({
+    where,
+    select: mediaSelect,
+    orderBy: newestFirst,
+  });
+  // The sort is stable: items with the same title stay newest first.
+  const direction = order === "asc" ? 1 : -1;
+  return items.sort((a, b) => direction * compareTitles(a.title, b.title));
+}
+
 export async function list(
   userId: number,
-  { status, page, perPage }: ListParams,
+  { status, sort, order, page, perPage }: ListMediaQuery,
 ): Promise<MediaPage> {
   const where = { userId, status };
-  const [items, totalItems] = await Promise.all([
-    prisma.mediaItem.findMany({
-      where,
-      select: mediaSelect,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
-    prisma.mediaItem.count({ where }),
-  ]);
+  const skip = (page - 1) * perPage;
+  let items: MediaItem[];
+  let totalItems: number;
+  if (sort === "title") {
+    const allItems = await listByTitle(where, order);
+    items = allItems.slice(skip, skip + perPage);
+    totalItems = allItems.length;
+  } else {
+    [items, totalItems] = await Promise.all([
+      prisma.mediaItem.findMany({
+        where,
+        select: mediaSelect,
+        orderBy: listOrderBy(sort, order),
+        skip,
+        take: perPage,
+      }),
+      prisma.mediaItem.count({ where }),
+    ]);
+  }
   return {
     items,
     page,

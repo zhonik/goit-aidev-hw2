@@ -25,6 +25,7 @@ Done when:
 - **Missing values**: items without a rating come last when sorting by rating, and items without a completion date come last when sorting by completion date, in both directions.
 - **Ties**: items with the same value of the sorted field go newest first by creation time, in both directions. So do the items without a rating, and the items without a completion date. Of items created at the same time, the one added last comes first.
 - **Title**: dictionary order. Letter case does not matter, and Ukrainian letters take their places in the Ukrainian alphabet. In `asc`, titles go by their first character: punctuation and emoji, digits, Latin, Cyrillic, other scripts. For example: `1984`, `Arrival`, `dune`, `Zelda`, `Ґудзик`, `Дюна`, `Їжак`, `Ять`. `desc` reverses the whole order.
+- **Apostrophes** (`'`, `’` and `ʼ`) are equivalent. Inside a word they do not affect the order: `П'ятий елемент` comes after `Пюре`. At the start of a title they count as punctuation. Titles that differ only by having an apostrophe are not equal, so they are not a tie.
 - **Numbers in titles** are compared by value: in `asc`, `Dune 2` comes before `Dune 10`.
 
 ### Invalid requests
