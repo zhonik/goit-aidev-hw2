@@ -7,6 +7,7 @@ REST API for personal media lists: Express 5, Prisma 7 on SQLite, Zod 4. Node 24
 - `PRD.md`: business rules, planned changes and open product questions. Read it before adding or changing an endpoint, a validation rule, or anything about status, rating or completion date. When a task touches an open question there, ask the user.
 - `ROADMAP.md`: read it when choosing the next task or when starting or finishing one.
 - `specs/`: read the spec of a feature before implementing, changing or reviewing that feature.
+- `docs/openapi.yaml`: the API description. When you change an endpoint, update it in the same change. `npm test` catches only a missing or extra route; fields, validation rules, responses and business rules are up to you.
 
 ## Checks
 
@@ -41,7 +42,6 @@ Request and enum types come from the schemas (`z.infer`), and the enum values fr
 
 ## Gotchas
 
-- **API description**: when you change an endpoint, update `docs/openapi.yaml` in the same change. `npm test` catches only a missing or extra route; fields, validation rules, responses and business rules are up to you.
 - **Node version**: `ERR_DLOPEN_FAILED` from `better-sqlite3` means the shell runs another Node version. Switch the shell to Node 24 (`fnm use`) and keep `node_modules` as it is.
 - **Data loss**: `npm run db:reset` erases `dev.db`. Run it only when the user asks.
 - **Validated input**: read the parsed query and params from `res.locals.query` and `res.locals.params`. `req.query` and `req.params` still hold raw strings; only `req.body` is replaced.

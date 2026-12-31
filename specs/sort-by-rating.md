@@ -46,4 +46,4 @@ Done when:
 
 ## Open questions
 
-1. `PRD.md` leaves open whether an item keeps its rating and completion date when it leaves `completed`. If it does, `planned` and `in_progress` items can have both. Do they then sort by those values? This does not block the feature: today both are erased, and this spec holds as written.
+None.

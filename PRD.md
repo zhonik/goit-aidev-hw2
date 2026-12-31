@@ -59,8 +59,7 @@ The three statuses are final: the homework adds no others. The user left the det
 
 1. What are the homework tasks? They will arrive as separate prompts.
 2. Are shared lists, user roles or a frontend planned?
-3. When an item leaves `completed`, should its rating and date be kept, for example for a rewatch? To be decided during the work.
-4. Are duplicates with the same title and type allowed? Today they are. To be decided during the work.
-5. Can the type change after creation? Today it can. To be decided during the work.
-6. Is permanent deletion acceptable, with no way to restore an item? This is how it works today. To be decided during the work.
-7. Are the response format, the database schema or the dependencies off limits for changes?
+3. Are duplicates with the same title and type allowed? Today they are. To be decided during the work.
+4. Can the type change after creation? Today it can. To be decided during the work.
+5. Is permanent deletion acceptable, with no way to restore an item? This is how it works today. To be decided during the work.
+6. Are the response format, the database schema or the dependencies off limits for changes?

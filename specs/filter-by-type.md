@@ -60,4 +60,4 @@ These get a 400 error:
 
 ## Open questions
 
-1. `PRD.md` leaves open whether an item keeps its rating when it leaves `completed`. If it does, does the rating filter also return `planned` and `in_progress` items? This does not block the feature: today the rating is erased.
+None.
