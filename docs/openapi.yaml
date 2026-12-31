@@ -171,8 +171,10 @@ paths:
         Returns one page of the user's own items, by default the newest first
         by creation time. Unknown query parameters are rejected.
 
+        - `type`, `status`, `search`, `minRating` and `maxRating` can be used
+          together: an item must match all of them.
         - Sorting covers the whole list, before it is split into pages, and
-          can be combined with the status filter.
+          can be combined with every filter.
         - Items without a rating or a completion date come last when sorting
           by that field, in both directions.
         - Items with the same value, or without one, go newest first by
@@ -185,11 +187,45 @@ paths:
       security:
         - session: []
       parameters:
+        - name: type
+          in: query
+          description: Return only the items of this type.
+          schema:
+            $ref: "#/components/schemas/MediaType"
         - name: status
           in: query
           description: Return only the items with this status.
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: search
+          in: query
+          description: |
+            Return only the items whose title contains this text anywhere.
+            Letter case and apostrophes do not matter; all other letters must
+            match. Spaces at both ends are removed, and the length is counted
+            after that. A text of only apostrophes is rejected.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: minRating
+          in: query
+          description: |
+            Return only the items with this rating or higher. Items without a
+            rating are left out. It must not be greater than `maxRating`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - name: maxRating
+          in: query
+          description: |
+            Return only the items with this rating or lower. Items without a
+            rating are left out.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
         - name: sort
           in: query
           description: The field to sort by. One request sorts by one field.
@@ -235,12 +271,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ValidationError"
               example:
-                message: "page: Too small: expected number to be >=1"
+                message: 'type: Invalid option: expected one of "book"|"movie"|"series"|"game"'
                 errors:
-                  page: ["Too small: expected number to be >=1"]
-                  perPage: ["Too big: expected number to be <=100"]
+                  type:
+                    - 'Invalid option: expected one of "book"|"movie"|"series"|"game"'
+                  minRating: ["Too small: expected number to be >=1"]
                   sort:
                     - 'Invalid option: expected one of "rating"|"completedAt"|"createdAt"|"title"'
+                  page: ["Too small: expected number to be >=1"]
+                  perPage: ["Too big: expected number to be <=100"]
                   genre: [Unrecognized key]
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -638,7 +677,7 @@ components:
           type: integer
         totalItems:
           type: integer
-          description: The number of items on all pages, with the filter applied.
+          description: The number of items on all pages, with the filters applied.
         totalPages:
           type: integer
           description: "`0` when there are no items."

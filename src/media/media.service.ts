@@ -6,10 +6,9 @@ import { applyCompletionRule } from "./completion-rule.ts";
 import type {
   CreateMediaInput,
   ListMediaQuery,
-  MediaSort,
-  SortOrder,
   UpdateMediaInput,
 } from "./media.schema.ts";
+import { titleContains, toSearchText } from "./title-search.ts";
 
 const MEDIA_NOT_FOUND = "Media item not found";
 
@@ -36,47 +35,70 @@ type MediaPage = {
   totalPages: number;
 };
 
+type ListOrder = Pick<ListMediaQuery, "sort" | "order">;
+
 const newestFirst = [
   { createdAt: "desc" },
   { id: "desc" },
 ] satisfies Prisma.MediaItemOrderByWithRelationInput[];
 
-function listOrderBy(
-  sort: Exclude<MediaSort, "title">,
-  order: SortOrder,
-): Prisma.MediaItemOrderByWithRelationInput[] {
-  if (sort === "createdAt") {
-    return [{ createdAt: order }, { id: "desc" }];
+// Sorting by title starts from the newest items: `listInMemory` does the rest.
+function listOrderBy({
+  sort,
+  order,
+}: ListOrder): Prisma.MediaItemOrderByWithRelationInput[] {
+  switch (sort) {
+    case "title":
+      return newestFirst;
+    case "createdAt":
+      return [{ createdAt: order }, { id: "desc" }];
+    default:
+      return [{ [sort]: { sort: order, nulls: "last" } }, ...newestFirst];
   }
-  return [{ [sort]: { sort: order, nulls: "last" } }, ...newestFirst];
 }
 
-// SQLite cannot sort by the Ukrainian alphabet, so the whole list is sorted
-// here before it is split into pages.
-async function listByTitle(
+// SQLite cannot sort by the Ukrainian alphabet or ignore the case of Cyrillic
+// letters, so titles are searched and sorted here, before the list is split
+// into pages.
+async function listInMemory(
   where: Prisma.MediaItemWhereInput,
-  order: SortOrder,
+  { sort, order }: ListOrder,
+  search: string | undefined,
 ): Promise<MediaItem[]> {
-  const items = await prisma.mediaItem.findMany({
+  let items = await prisma.mediaItem.findMany({
     where,
     select: mediaSelect,
-    orderBy: newestFirst,
+    orderBy: listOrderBy({ sort, order }),
   });
-  // The sort is stable: items with the same title stay newest first.
-  const direction = order === "asc" ? 1 : -1;
-  return items.sort((a, b) => direction * compareTitles(a.title, b.title));
+  if (search !== undefined) {
+    const searchText = toSearchText(search);
+    items = items.filter(({ title }) => titleContains(title, searchText));
+  }
+  if (sort === "title") {
+    // The sort is stable: items with the same title stay newest first.
+    const direction = order === "asc" ? 1 : -1;
+    items.sort((a, b) => direction * compareTitles(a.title, b.title));
+  }
+  return items;
 }
 
 export async function list(
   userId: number,
-  { status, sort, order, page, perPage }: ListMediaQuery,
+  query: ListMediaQuery,
 ): Promise<MediaPage> {
-  const where = { userId, status };
+  const { type, status, search, minRating, maxRating, page, perPage } = query;
+  // A rating range leaves out the items without a rating.
+  const where = {
+    userId,
+    type,
+    status,
+    rating: { gte: minRating, lte: maxRating },
+  };
   const skip = (page - 1) * perPage;
   let items: MediaItem[];
   let totalItems: number;
-  if (sort === "title") {
-    const allItems = await listByTitle(where, order);
+  if (search !== undefined || query.sort === "title") {
+    const allItems = await listInMemory(where, query, search);
     items = allItems.slice(skip, skip + perPage);
     totalItems = allItems.length;
   } else {
@@ -84,7 +106,7 @@ export async function list(
       prisma.mediaItem.findMany({
         where,
         select: mediaSelect,
-        orderBy: listOrderBy(sort, order),
+        orderBy: listOrderBy(query),
         skip,
         take: perPage,
       }),

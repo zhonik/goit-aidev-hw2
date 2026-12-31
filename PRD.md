@@ -10,7 +10,7 @@ It is a homework project for a course on agentic development. It runs locally wi
 
 - **Account**: register, log in, log out, see the current user.
 - **Media items**: create, view, update and delete. An item has a title, type, status, optional rating and completion date.
-- **List**: the user's items in pages, with an optional status filter and sorting.
+- **List**: the user's items in pages, with optional filters, title search and sorting.
 
 ## Business rules
 
@@ -43,6 +43,7 @@ These rules describe the current behaviour.
 
 - Newest items come first, by creation time, unless the request asks for another order.
 - The list can be sorted by rating, completion date, creation time or title, in both directions. The exact order is in `specs/sort-by-rating.md`.
+- The list can be narrowed by type, status, a part of the title and a rating range, in any combination. The exact rules are in `specs/filter-by-type.md`.
 - Unknown query parameters are rejected with a 400 error.
 - A page has 20 items by default and 100 at most.
 
@@ -51,7 +52,6 @@ These rules describe the current behaviour.
 Implement each one when a task asks for it.
 
 - The user can set the completion date themselves, for example for a book read long ago.
-- The list gets a type filter and title search.
 
 The three statuses are final: the homework adds no others. The user left the details of rating to the implementer; the choice is to keep it optional and to let `rating: null` clear it, which is rejected today.
 

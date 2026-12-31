@@ -160,6 +160,79 @@ describe("GET /media", () => {
     expect(res.body).toHaveProperty("errors.page");
   });
 
+  it("combines the filters with a sort and counts only the matches", async () => {
+    const completed = { type: "book", status: "completed" };
+    const items = [
+      { ...completed, title: "Дюна 1", rating: 4 },
+      { ...completed, title: "Дюна 2", rating: 5 },
+      { ...completed, title: "Дюна 3", rating: 3 },
+      { ...completed, title: "Дюна 4" },
+      { ...completed, title: "Гіперіон", rating: 5 },
+      { ...completed, title: "Дюна", type: "movie", rating: 5 },
+      { title: "Дюна", type: "book" },
+    ];
+    for (const item of items) {
+      await agent.post("/media").send(item);
+    }
+
+    const res = await agent.get("/media").query({
+      type: "book",
+      status: "completed",
+      search: "дюна",
+      minRating: 4,
+      maxRating: 5,
+      sort: "rating",
+      perPage: 1,
+      page: 2,
+    });
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Дюна 1" }],
+      totalItems: 2,
+      totalPages: 2,
+    });
+  });
+
+  it("leaves out items without a rating when a rating is requested", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "Unrated", type: "book", status: "completed" });
+    await agent
+      .post("/media")
+      .send({ title: "Rated", type: "book", status: "completed", rating: 1 });
+
+    const res = await agent.get("/media?maxRating=5");
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Rated" }],
+      totalItems: 1,
+    });
+  });
+
+  it("returns an empty list when the user has no items of the type", async () => {
+    await agent.post("/media").send({ title: "Dune", type: "book" });
+
+    const res = await agent.get("/media?type=game");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ items: [], totalItems: 0, totalPages: 0 });
+  });
+
+  it.each([
+    ["type=Book", "type"],
+    ["type=book&type=book", "type"],
+    ["search=%20", "search"],
+    ["search='", "search"],
+    ["minRating=", "minRating"],
+    ["maxRating=4.5", "maxRating"],
+    ["minRating=5&maxRating=2", "minRating"],
+  ])("rejects the filter %s", async (query, field) => {
+    const res = await agent.get(`/media?${query}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty(`errors.${field}`);
+  });
+
   it("rejects an unknown parameter and an invalid sort", async () => {
     const res = await agent.get("/media?sort=type&foo=1");
 

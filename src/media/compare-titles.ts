@@ -22,11 +22,15 @@ function firstCharacterGroup(title: string): number {
 const APOSTROPHE_VARIANTS = /[\u2019\u02BC]/g;
 const APOSTROPHE_IN_WORD = /(?<=\p{L})'(?=\p{L})/gu;
 
+export function unifyApostrophes(text: string): string {
+  return text.replace(APOSTROPHE_VARIANTS, "'");
+}
+
 // The Ukrainian collator alone puts Cyrillic before Latin, and words with an
 // apostrophe before all others.
 export function compareTitles(a: string, b: string): number {
-  const titleA = a.replace(APOSTROPHE_VARIANTS, "'");
-  const titleB = b.replace(APOSTROPHE_VARIANTS, "'");
+  const titleA = unifyApostrophes(a);
+  const titleB = unifyApostrophes(b);
   return (
     firstCharacterGroup(titleA) - firstCharacterGroup(titleB) ||
     collator.compare(

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MediaStatus, MediaType } from "../../generated/prisma/enums.ts";
+import { toSearchText } from "./title-search.ts";
 
 export const mediaTypeSchema = z.enum(MediaType);
 export const mediaStatusSchema = z.enum(MediaStatus);
@@ -28,17 +29,41 @@ export const updateMediaSchema = z
     when: (payload) => payload.issues.length === 0,
   });
 
+const searchSchema = titleSchema.refine((text) => toSearchText(text) !== "", {
+  error: "Must have a character other than an apostrophe",
+  // Skip when the text is already too short or too long.
+  when: (payload) => payload.issues.length === 0,
+});
+
+const ratingQuerySchema = z.coerce.number().pipe(ratingSchema);
+
 const mediaSortSchema = z.enum(["rating", "completedAt", "createdAt", "title"]);
 const sortOrderSchema = z.enum(["asc", "desc"]);
 
 export const listMediaQuerySchema = z
   .strictObject({
+    type: mediaTypeSchema.optional(),
     status: mediaStatusSchema.optional(),
+    search: searchSchema.optional(),
+    minRating: ratingQuerySchema.optional(),
+    maxRating: ratingQuerySchema.optional(),
     sort: mediaSortSchema.default("createdAt"),
     order: sortOrderSchema.optional(),
     page: z.coerce.number().int().min(1).default(1),
     perPage: z.coerce.number().int().min(1).max(100).default(20),
   })
+  .refine(
+    ({ minRating, maxRating }) =>
+      minRating === undefined ||
+      maxRating === undefined ||
+      minRating <= maxRating,
+    {
+      path: ["minRating"],
+      error: "Must not be greater than maxRating",
+      // Skip when the query already has other errors.
+      when: (payload) => payload.issues.length === 0,
+    },
+  )
   .transform((query) => ({
     ...query,
     order: query.order ?? (query.sort === "title" ? "asc" : "desc"),
@@ -49,8 +74,6 @@ export const mediaIdParamsSchema = z.object({
 });
 
 export type MediaStatusValue = z.infer<typeof mediaStatusSchema>;
-export type MediaSort = z.infer<typeof mediaSortSchema>;
-export type SortOrder = z.infer<typeof sortOrderSchema>;
 export type CreateMediaInput = z.infer<typeof createMediaSchema>;
 export type UpdateMediaInput = z.infer<typeof updateMediaSchema>;
 export type ListMediaQuery = z.infer<typeof listMediaQuerySchema>;
